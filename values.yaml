@@ -1,0 +1,63 @@
+image:
+  repository: ghcr.io/home-assistant/home-assistant
+  # Empty = appVersion from Chart.yaml
+  tag: ""
+  pullPolicy: IfNotPresent
+
+timezone: America/Fortaleza
+
+# Needed for mDNS discovery of devices on the LAN (Sonoff)
+hostNetwork: true
+
+securityContext:
+  privileged: true
+
+service:
+  type: ClusterIP
+  port: 8123
+
+ingress:
+  enabled: true
+  # k3s's Traefik; TLS ends here with its default certificate
+  className: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.tls: "true"
+  host: hassit.aries.lan.net
+  # Example:
+  # tls:
+  #   - secretName: home-assistant-tls
+  #     hosts:
+  #       - hassit.aries.lan.net
+  tls: []
+
+# Addresses Home Assistant accepts X-Forwarded-For from, written to its settings
+# before each start when the ingress is enabled. Entries are added, never removed.
+# Empty = leave the settings alone.
+reverseProxy:
+  trustedProxies:
+    - 10.42.0.0/16 # k3s pod network, where Traefik runs
+
+persistence:
+  # Use a PVC that already exists instead of creating one
+  existingClaim: ""
+  storageClassName: local-path-retain
+  size: 20Gi
+
+# StorageClass that keeps the data on disk if the PVC is deleted
+storageClass:
+  create: true
+  provisioner: rancher.io/local-path
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 2Gi
+
+# How long the first start or an upgrade may take: failureThreshold x 10 s
+startupProbe:
+  failureThreshold: 60
+
+nodeSelector: {}
+tolerations: []

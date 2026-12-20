@@ -1,0 +1,7 @@
+apiVersion: v2
+name: home-assistant
+description: Home Assistant on a single-node Kubernetes cluster
+type: application
+version: 0.2.3
+appVersion: "2026.12.2"
+home: https://www.home-assistant.io

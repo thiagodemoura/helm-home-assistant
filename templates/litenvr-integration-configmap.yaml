@@ -1,0 +1,15 @@
+{{- $integrationFiles := .Files.Glob "files/custom_components/litenvr/**" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "home-assistant.fullname" . }}-litenvr
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "home-assistant.labels" . | nindent 4 }}
+data:
+{{- range $path, $file := $integrationFiles }}
+  {{ $relative := trimPrefix "files/custom_components/litenvr/" $path }}
+  {{ $key := replace "/" "__" $relative }}
+  {{ $key }}: |-
+{{ $file | toString | indent 4 }}
+{{- end }}

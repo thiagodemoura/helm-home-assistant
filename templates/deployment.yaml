@@ -1,0 +1,103 @@
+{{- $integrationFiles := .Files.Glob "files/custom_components/litenvr/**" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "home-assistant.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "home-assistant.labels" . | nindent 4 }}
+spec:
+  # Fixed on purpose: two copies would both control the pump
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "home-assistant.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "home-assistant.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/litenvr-integration: {{ include (print $.Template.BasePath "/litenvr-integration-configmap.yaml") . | sha256sum }}
+    spec:
+      {{- if .Values.hostNetwork }}
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- end }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      {{- if and .Values.ingress.enabled .Values.reverseProxy.trustedProxies }}
+      initContainers:
+        - name: trust-proxies
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - python3
+            - -c
+            - {{ .Files.Get "files/trust-proxies.py" | quote }}
+            - /config
+          env:
+            - name: TRUSTED_PROXIES
+              value: {{ .Values.reverseProxy.trustedProxies | toJson | quote }}
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      {{- end }}
+      containers:
+        - name: home-assistant
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: TZ
+              value: {{ .Values.timezone | quote }}
+          ports:
+            - name: http
+              containerPort: 8123
+              protocol: TCP
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: litenvr-integration
+              mountPath: /config/custom_components/litenvr
+              readOnly: true
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: {{ .Values.startupProbe.failureThreshold }}
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: {{ include "home-assistant.claimName" . }}
+        - name: litenvr-integration
+          configMap:
+            name: {{ include "home-assistant.fullname" . }}-litenvr
+            items:
+              {{- range $path, $_ := $integrationFiles }}
+              {{- $relative := trimPrefix "files/custom_components/litenvr/" $path }}
+              - key: {{ replace "/" "__" $relative | quote }}
+                path: {{ $relative | quote }}
+              {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
