@@ -8,8 +8,16 @@ metadata:
     {{- include "home-assistant.labels" . | nindent 4 }}
 data:
 {{- range $path, $file := $integrationFiles }}
+  {{- if not (hasSuffix ".png" $path) }}
   {{ $relative := trimPrefix "files/custom_components/litenvr/" $path }}
   {{ $key := replace "/" "__" $relative }}
   {{ $key }}: |-
 {{ $file | toString | indent 4 }}
+  {{- end }}
+{{- end }}
+binaryData:
+{{- range $path, $file := $integrationFiles }}
+  {{- if hasSuffix ".png" $path }}
+  {{ replace "@" "_at_" (replace "/" "__" (trimPrefix "files/custom_components/litenvr/" $path)) }}: {{ $.Files.Get $path | b64enc }}
+  {{- end }}
 {{- end }}

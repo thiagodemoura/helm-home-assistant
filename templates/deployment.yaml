@@ -90,7 +90,7 @@ spec:
             items:
               {{- range $path, $_ := $integrationFiles }}
               {{- $relative := trimPrefix "files/custom_components/litenvr/" $path }}
-              - key: {{ replace "/" "__" $relative | quote }}
+              - key: {{ replace "@" "_at_" (replace "/" "__" $relative) | quote }}
                 path: {{ $relative | quote }}
               {{- end }}
       {{- with .Values.nodeSelector }}
